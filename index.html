@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OCULUS — Smart Crowd Intelligence System</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;400;500;600&family=Orbitron:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <!-- TensorFlow.js and COCO-SSD -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
+
+    <style>
+        :root {
+            --bg-color: #03050a;
+            --cyan: #00c3ff;
+            --purple: #7b2fff;
+            --green: #00ffaa;
+            --amber: #ffc400;
+            --red: #ff2255;
+            --panel-bg: rgba(10, 15, 25, 0.7);
+            --panel-border: rgba(0, 195, 255, 0.2);
+            --font-head: 'Orbitron', sans-serif;
+            --font-body: 'Exo 2', sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: #fff;
+            font-family: var(--font-body);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* Scrollbar styles */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg-color); }
+        ::-webkit-scrollbar-thumb { background: var(--cyan); border-radius: 3px; }
+
+        /* Splash Screen */
+        #splash-screen {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: radial-gradient(circle at center, #0a0f1a 0%, var(--bg-color) 100%);
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.5s ease;
+        }
+
+        .eye-logo {
+            width: 120px;
+            height: 120px;
+            border: 3px solid var(--cyan);
+            border-radius: 50% 0 50% 0;
+            transform: rotate(45deg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            animation: pulse-glow 2s infinite alternate;
+            box-shadow: 0 0 20px var(--cyan), inset 0 0 20px var(--cyan);
+        }
+
+        .eye-pupil {
+            width: 40px;
+            height: 40px;
+            background: var(--purple);
+            border-radius: 50%;
+            box-shadow: 0 0 15px var(--purple);
+            animation: look-around 4s infinite;
+        }
+
+        .splash-title {
+            font-family: var(--font-head);
+            font-size: 3rem;
+            margin-top: 30px;
+            color: var(--cyan);
+            text-shadow: 0 0 10px var(--cyan);
+            letter-spacing: 5px;
+        }
+
+        .splash-subtitle {
+            font-size: 1.2rem;
+            color: #888;
+            margin-top: 10px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .loading-text {
+            margin-top: 40px;
+            font-family: var(--font-head);
+            color: var(--cyan);
+            animation: blink 1s infinite step-end;
+        }
+
+        @keyframes pulse-glow {
+            from { box-shadow: 0 0 10px var(--cyan), inset 0 0 10px var(--cyan); }
+            to { box-shadow: 0 0 30px var(--cyan), inset 0 0 30px var(--cyan); }
+        }
+
+        @keyframes look-around {
+            0%, 100% { transform: translate(0, 0); }
+            25% { transform: translate(-10px, -10px); }
+            50% { transform: translate(10px, -10px); }
+            75% { transform: translate(0, 10px); }
+        }
+
+        @keyframes blink {
+            50% { opacity: 0; }
+        }
+
+        /* Main Layout */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 30px;
+            background: linear-gradient(90deg, rgba(0,195,255,0.1) 0%, rgba(3,5,10,1) 50%, rgba(123,47,255,0.1) 100%);
+            border-bottom: 1px solid var(--panel-border);
+            box-shadow: 0 2px 20px rgba(0,195,255,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header-brand {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .header-logo {
+            width: 40px;
+            height: 40px;
+            border: 2px solid var(--cyan);
+            border-radius: 50% 0 50% 0;
+            transform: rotate(45deg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .header-logo .pupil {
+            width: 12px;
+            height: 12px;
+            background: var(--cyan);
+            border-radius: 50%;
+        }
+
+        .brand-text {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .brand-title {
+            font-family: var(--font-head);
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--cyan);
+            letter-spacing: 2px;
+        }
+
+        .brand-subtitle {
+            font-size: 0.7rem;
+            color: #aaa;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .header-stats {
+            display: flex;
+            gap: 30px;
+        }
+
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .stat-label {
+            font-size: 0.7rem;
+            color: #888;
+            text-transform: uppercase;
+        }
+
+        .stat-value {
+            font-family: var(--font-head);
+            font-size: 1.2rem;
+            font-weight: 700;
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .live-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-family: var(--font-head);
+            font-size: 0.9rem;
+            color: var(--red);
+            font-weight: 700;
+            border: 1px solid var(--red);
+            padding: 5px 10px;
+            border-radius: 15px;
+            box-shadow: 0 0 10px rgba(255,34,85,0.3);
+        }
+
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--red);
+            border-radius: 50%;
+            animation: pulse-red 1s infinite alternate;
+        }
+
+        @keyframes pulse-red {
+            from { box-shadow: 0 0 2px var(--red); opacity: 0.5; }
+            to { box-shadow: 0 0 10px var(--red); opacity: 1; }
+        }
+
+        .clock {
+            font-family: var(--font-head);
+            font-size: 1.1rem;
+            color: var(--cyan);
+        }
+
+        main {
+            display: flex;
+            flex: 1;
+            padding: 20px;
+            gap: 20px;
+            height: calc(100vh - 75px - 35px); /* Header and status strip */
+        }
+
+        /* Left Column - Video */
+        .video-container {
+            flex: 2;
+            position: relative;
+            border: 2px solid var(--panel-border);
+            border-radius: 8px;
+            overflow: hidden;
+            background: #000;
+            box-shadow: 0 0 20px rgba(0,195,255,0.1);
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1); /* Mirror effect */
+        }
+
+        canvas#overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .scan-line {
+            position: absolute;
+            width: 100%;
+            height: 2px;
+            background: rgba(0, 195, 255, 0.5);
+            box-shadow: 0 0 10px var(--cyan);
+            top: 0;
+            left: 0;
+            z-index: 5;
+            animation: scan 3s linear infinite;
+        }
+
+        @keyframes scan {
+            0% { top: 0; opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+
+        .zone-label {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid var(--cyan);
+            color: var(--cyan);
+            padding: 5px 15px;
+            font-family: var(--font-head);
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            z-index: 15;
+            border-radius: 4px;
+        }
+
+        .corner-bracket {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            border: 2px solid var(--cyan);
+            z-index: 15;
+            transition: border-color 0.3s;
+        }
+
+        .tl { top: 10px; left: 10px; border-right: none; border-bottom: none; }
+        .tr { top: 10px; right: 10px; border-left: none; border-bottom: none; }
+        .bl { bottom: 10px; left: 10px; border-right: none; border-top: none; }
+        .br { bottom: 10px; right: 10px; border-left: none; border-top: none; }
+
+        /* Right Column - Sidebars */
+        .sidebar {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 8px;
+            padding: 15px;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
+            position: relative;
+            transition: border-color 0.3s;
+        }
+        
+        .panel::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 3px; height: 100%;
+            background: var(--cyan);
+            transition: background-color 0.3s;
+        }
+
+        .panel-header {
+            font-family: var(--font-head);
+            font-size: 1.1rem;
+            color: var(--cyan);
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-bottom: 1px solid rgba(0,195,255,0.2);
+            padding-bottom: 8px;
+        }
+
+        /* Live Count Panel */
+        .live-count-display {
+            display: flex;
+            justify-content: center;
+            align-items: baseline;
+            gap: 10px;
+        }
+        
+        .huge-number {
+            font-family: var(--font-head);
+            font-size: 5rem;
+            font-weight: 900;
+            line-height: 1;
+            color: var(--green);
+            text-shadow: 0 0 20px rgba(0,255,170,0.5);
+            transition: color 0.3s, text-shadow 0.3s;
+        }
+
+        .status-text {
+            font-size: 1.2rem;
+            color: var(--green);
+            text-transform: uppercase;
+            font-weight: 600;
+            letter-spacing: 2px;
+            transition: color 0.3s;
+        }
+
+        /* Heatmap Panel */
+        .heatmap-container {
+            width: 100%;
+            height: 120px;
+            background: #000;
+            border: 1px solid rgba(255,255,255,0.1);
+            position: relative;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        canvas#heatmap {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Thresholds Panel */
+        .sliders-group {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .slider-row {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .slider-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            color: #ddd;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px; width: 16px;
+            border-radius: 50%;
+            background: #fff;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 5px rgba(0,0,0,0.5);
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%; height: 4px; cursor: pointer;
+            border-radius: 2px;
+        }
+
+        #warn-slider::-webkit-slider-runnable-track { background: var(--amber); }
+        #warn-slider::-webkit-slider-thumb { border: 2px solid var(--amber); }
+        
+        #danger-slider::-webkit-slider-runnable-track { background: var(--red); }
+        #danger-slider::-webkit-slider-thumb { border: 2px solid var(--red); }
+
+        /* Event Log Panel */
+        .event-log {
+            height: 150px;
+            overflow-y: auto;
+            background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.05);
+            padding: 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 0.8rem;
+            margin-bottom: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .log-entry {
+            display: flex;
+            gap: 10px;
+            padding: 4px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .log-time { color: #888; }
+        .log-msg.info { color: var(--cyan); }
+        .log-msg.warn { color: var(--amber); }
+        .log-msg.danger { color: var(--red); }
+
+        .btn-export {
+            width: 100%;
+            padding: 10px;
+            background: transparent;
+            border: 1px solid var(--cyan);
+            color: var(--cyan);
+            font-family: var(--font-head);
+            text-transform: uppercase;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s;
+            letter-spacing: 1px;
+        }
+
+        .btn-export:hover {
+            background: rgba(0,195,255,0.1);
+            box-shadow: 0 0 10px rgba(0,195,255,0.3);
+        }
+
+        /* Status Strip */
+        .status-strip {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 20px;
+            background: #050810;
+            border-top: 1px solid var(--panel-border);
+            font-size: 0.75rem;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-family: var(--font-head);
+            height: 35px;
+            align-items: center;
+        }
+
+        .status-item span { color: var(--cyan); }
+
+        /* Color classes for JS manipulation */
+        .theme-green { color: var(--green) !important; text-shadow: 0 0 15px rgba(0,255,170,0.5) !important;}
+        .theme-amber { color: var(--amber) !important; text-shadow: 0 0 15px rgba(255,196,0,0.5) !important;}
+        .theme-red { color: var(--red) !important; text-shadow: 0 0 15px rgba(255,34,85,0.5) !important;}
+        
+        .border-green { border-color: var(--green) !important; box-shadow: 0 0 20px rgba(0,255,170,0.1) !important;}
+        .border-amber { border-color: var(--amber) !important; box-shadow: 0 0 20px rgba(255,196,0,0.1) !important;}
+        .border-red { border-color: var(--red) !important; box-shadow: 0 0 20px rgba(255,34,85,0.1) !important;}
+
+        .panel.border-green::before { background: var(--green) !important; }
+        .panel.border-amber::before { background: var(--amber) !important; }
+        .panel.border-red::before { background: var(--red) !important; }
+
+        .bracket-green { border-color: var(--green) !important; }
+        .bracket-amber { border-color: var(--amber) !important; }
+        .bracket-red { border-color: var(--red) !important; }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <!-- Splash Screen -->
+    <div id="splash-screen">
+        <div class="eye-logo">
+            <div class="eye-pupil"></div>
+        </div>
+        <h1 class="splash-title">OCULUS</h1>
+        <div class="splash-subtitle">Smart Crowd Intelligence System</div>
+        <div class="loading-text">INITIALIZING NEURAL NETWORK...</div>
+    </div>
+
+    <!-- Header -->
+    <header>
+        <div class="header-brand">
+            <div class="header-logo">
+                <div class="pupil"></div>
+            </div>
+            <div class="brand-text">
+                <span class="brand-title">OCULUS</span>
+                <span class="brand-subtitle">Crowd Monitoring Node Alpha</span>
+            </div>
+        </div>
+        
+        <div class="header-stats">
+            <div class="stat-item">
+                <span class="stat-label">Current Count</span>
+                <span class="stat-value" id="hdr-current">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Peak Detected</span>
+                <span class="stat-value" id="hdr-peak">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Total Alerts</span>
+                <span class="stat-value" id="hdr-alerts">0</span>
+            </div>
+        </div>
+
+        <div class="header-controls">
+            <div class="clock" id="clock">00:00:00</div>
+            <div class="live-badge">
+                <div class="live-dot"></div>
+                LIVE
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main>
+        <!-- Video Column -->
+        <div class="video-container" id="video-wrapper">
+            <div class="zone-label">Sector 1 - Main Concourse</div>
+            <div class="corner-bracket tl"></div>
+            <div class="corner-bracket tr"></div>
+            <div class="corner-bracket bl"></div>
+            <div class="corner-bracket br"></div>
+            <div class="scan-line"></div>
+            <!-- Video feed required attributes for inline mobile & processing -->
+            <video id="webcam" autoplay muted playsinline></video>
+            <canvas id="overlay"></canvas>
+        </div>
+
+        <!-- Sidebar Column -->
+        <div class="sidebar">
+            
+            <!-- Live Status Panel -->
+            <div class="panel" id="status-panel">
+                <div class="panel-header">System Status</div>
+                <div class="live-count-display">
+                    <div class="huge-number" id="huge-count">0</div>
+                </div>
+                <div style="text-align: center; margin-top: 10px;">
+                    <span class="status-text" id="crowd-status">CLEAR</span>
+                </div>
+            </div>
+
+            <!-- Analytics Panel -->
+            <div class="panel">
+                <div class="panel-header">Session Analytics</div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 0.9rem;">
+                    <div>Avg Density: <span style="color:var(--cyan)" id="stat-avg">0</span></div>
+                    <div>Frames Analysed: <span style="color:var(--cyan)" id="stat-frames">0</span></div>
+                    <div>Active Time: <span style="color:var(--cyan)" id="stat-time">0m</span></div>
+                    <div>Max Reached: <span style="color:var(--cyan)" id="stat-max">0</span></div>
+                </div>
+            </div>
+
+            <!-- Heatmap Panel -->
+            <div class="panel">
+                <div class="panel-header">Zone Heatmap</div>
+                <div class="heatmap-container">
+                    <canvas id="heatmap"></canvas>
+                </div>
+            </div>
+
+            <!-- Thresholds Panel -->
+            <div class="panel">
+                <div class="panel-header">Alert Thresholds</div>
+                <div class="sliders-group">
+                    <div class="slider-row">
+                        <div class="slider-header">
+                            <span>Warning Level</span>
+                            <span id="warn-val">5</span>
+                        </div>
+                        <input type="range" id="warn-slider" min="1" max="20" value="5">
+                    </div>
+                    <div class="slider-row">
+                        <div class="slider-header">
+                            <span>Danger Level</span>
+                            <span id="danger-val">10</span>
+                        </div>
+                        <input type="range" id="danger-slider" min="5" max="50" value="10">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Event Log Panel -->
+            <div class="panel">
+                <div class="panel-header">Security Feed</div>
+                <div class="event-log" id="event-log">
+                    <div class="log-entry"><span class="log-time">--:--:--</span><span class="log-msg info">System initialized. Waiting for feed.</span></div>
+                </div>
+                <button class="btn-export" id="btn-export">Export CSV Log</button>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Status Strip -->
+    <div class="status-strip">
+        <div class="status-item">FPS: <span id="sys-fps">0</span></div>
+        <div class="status-item">Engine: <span>TF.js backend-webgl</span></div>
+        <div class="status-item">Model: <span>COCO-SSD</span></div>
+        <div class="status-item">Min Confidence: <span>45%</span></div>
+        <div class="status-item">Resolution: <span id="sys-res">-- x --</span></div>
+    </div>
+
+    <!-- Application Logic -->
+    <script>
+        // DOM Elements
+        const webcam = document.getElementById('webcam');
+        const overlayCanvas = document.getElementById('overlay');
+        const overlayCtx = overlayCanvas.getContext('2d');
+        const heatmapCanvas = document.getElementById('heatmap');
+        const heatmapCtx = heatmapCanvas.getContext('2d');
+        
+        // UI Elements
+        const splashScreen = document.getElementById('splash-screen');
+        const clockEl = document.getElementById('clock');
+        const hdrCurrent = document.getElementById('hdr-current');
+        const hdrPeak = document.getElementById('hdr-peak');
+        const hdrAlerts = document.getElementById('hdr-alerts');
+        const hugeCount = document.getElementById('huge-count');
+        const crowdStatus = document.getElementById('crowd-status');
+        const statusPanel = document.getElementById('status-panel');
+        const videoWrapper = document.getElementById('video-wrapper');
+        const brackets = document.querySelectorAll('.corner-bracket');
+        
+        // Analytics
+        const statAvg = document.getElementById('stat-avg');
+        const statFrames = document.getElementById('stat-frames');
+        const statTime = document.getElementById('stat-time');
+        const statMax = document.getElementById('stat-max');
+        const sysFps = document.getElementById('sys-fps');
+        const sysRes = document.getElementById('sys-res');
+        
+        // Controls & Logs
+        const warnSlider = document.getElementById('warn-slider');
+        const dangerSlider = document.getElementById('danger-slider');
+        const warnVal = document.getElementById('warn-val');
+        const dangerVal = document.getElementById('danger-val');
+        const eventLog = document.getElementById('event-log');
+        const btnExport = document.getElementById('btn-export');
+
+        // State Variables
+        let model = null;
+        let isSetup = false;
+        let warnLevel = parseInt(warnSlider.value);
+        let dangerLevel = parseInt(dangerSlider.value);
+        
+        let currentState = 'CLEAR'; // CLEAR, WARNING, DANGER
+        
+        let stats = {
+            currentCount: 0,
+            peakCount: 0,
+            totalAlerts: 0,
+            framesProcessed: 0,
+            totalCountSum: 0,
+            startTime: Date.now()
+        };
+
+        const logs = [];
+
+        // Heatmap array mapping video zones
+        const gridCols = 20;
+        const gridRows = 15;
+        let heatmapData = new Array(gridCols * gridRows).fill(0);
+
+        // Utility: Clock Update
+        setInterval(() => {
+            const now = new Date();
+            clockEl.textContent = now.toLocaleTimeString('en-US', {hour12: false});
+            
+            if(isSetup) {
+                const diff = Math.floor((Date.now() - stats.startTime) / 60000);
+                statTime.textContent = diff + 'm';
+            }
+        }, 1000);
+
+        // Utility: Add Log
+        function addLog(msg, type = 'info') {
+            const time = new Date().toLocaleTimeString('en-US', {hour12: false});
+            const div = document.createElement('div');
+            div.className = 'log-entry';
+            div.innerHTML = `<span class="log-time">${time}</span><span class="log-msg ${type}">${msg}</span>`;
+            eventLog.insertBefore(div, eventLog.firstChild);
+            
+            // Keep only last 50 logs in UI
+            if(eventLog.children.length > 50) {
+                eventLog.removeChild(eventLog.lastChild);
+            }
+            
+            logs.push({time, msg, type});
+        }
+
+        // CSV Export
+        btnExport.addEventListener('click', () => {
+            if(logs.length === 0) return;
+            let csv = "Time,Level,Message\n";
+            logs.forEach(l => {
+                csv += `"${l.time}","${l.type}","${l.msg}"\n`;
+            });
+            const blob = new Blob([csv], {type: 'text/csv'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `oculus_log_${new Date().toISOString().slice(0,10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+        });
+
+        // Threshold Sliders
+        warnSlider.addEventListener('input', (e) => {
+            warnLevel = parseInt(e.target.value);
+            warnVal.textContent = warnLevel;
+            if(warnLevel >= dangerLevel) {
+                dangerLevel = warnLevel + 1;
+                dangerSlider.value = dangerLevel;
+                dangerVal.textContent = dangerLevel;
+            }
+        });
+
+        dangerSlider.addEventListener('input', (e) => {
+            dangerLevel = parseInt(e.target.value);
+            dangerVal.textContent = dangerLevel;
+            if(dangerLevel <= warnLevel) {
+                warnLevel = dangerLevel - 1;
+                if(warnLevel < 1) warnLevel = 1;
+                warnSlider.value = warnLevel;
+                warnVal.textContent = warnLevel;
+            }
+        });
+
+        // Object string formatting wrapper
+        function removeColorClasses(el) {
+            el.classList.remove('theme-green', 'theme-amber', 'theme-red', 'border-green', 'border-amber', 'border-red', 'bracket-green', 'bracket-amber', 'bracket-red');
+        }
+
+        // UI Updates Based on State
+        function updateUIState(count) {
+            let newState = 'CLEAR';
+            if(count >= dangerLevel) newState = 'DANGER';
+            else if (count >= warnLevel) newState = 'WARNING';
+
+            if(newState !== currentState) {
+                // State changed
+                removeColorClasses(videoWrapper);
+                removeColorClasses(statusPanel);
+                removeColorClasses(hugeCount);
+                removeColorClasses(crowdStatus);
+                brackets.forEach(b => removeColorClasses(b));
+
+                if(newState === 'CLEAR') {
+                    hugeCount.classList.add('theme-green');
+                    crowdStatus.classList.add('theme-green');
+                    statusPanel.classList.add('border-green');
+                    videoWrapper.classList.add('border-green');
+                    brackets.forEach(b => b.classList.add('bracket-green'));
+                    crowdStatus.textContent = 'SYSTEM NORMAL';
+                    addLog(`Crowd level normalized to ${count}.`, 'info');
+                } else if(newState === 'WARNING') {
+                    hugeCount.classList.add('theme-amber');
+                    crowdStatus.classList.add('theme-amber');
+                    statusPanel.classList.add('border-amber');
+                    videoWrapper.classList.add('border-amber');
+                    brackets.forEach(b => b.classList.add('bracket-amber'));
+                    crowdStatus.textContent = 'MODERATE ALERT';
+                    stats.totalAlerts++;
+                    hdrAlerts.textContent = stats.totalAlerts;
+                    addLog(`Warning threshold crossed: ${count} detected.`, 'warn');
+                } else if(newState === 'DANGER') {
+                    hugeCount.classList.add('theme-red');
+                    crowdStatus.classList.add('theme-red');
+                    statusPanel.classList.add('border-red');
+                    videoWrapper.classList.add('border-red');
+                    brackets.forEach(b => b.classList.add('bracket-red'));
+                    crowdStatus.textContent = 'CRITICAL DENSITY';
+                    stats.totalAlerts++;
+                    hdrAlerts.textContent = stats.totalAlerts;
+                    addLog(`CRITICAL: Danger threshold crossed: ${count} detected!`, 'danger');
+                }
+                currentState = newState;
+            }
+        }
+
+        // Draw Heatmap
+        function renderHeatmap() {
+            heatmapCtx.clearRect(0, 0, heatmapCanvas.width, heatmapCanvas.height);
+            const cw = heatmapCanvas.width / gridCols;
+            const ch = heatmapCanvas.height / gridRows;
+            
+            // Find max val for normalization
+            let maxVal = Math.max(...heatmapData, 1);
+            
+            for(let i=0; i<heatmapData.length; i++) {
+                if(heatmapData[i] > 0) {
+                    const x = (i % gridCols) * cw;
+                    const y = Math.floor(i / gridCols) * ch;
+                    const intensity = heatmapData[i] / maxVal;
+                    
+                    // Thermal colors (blue -> green -> yellow -> red)
+                    const hue = (1 - intensity) * 240;
+                    heatmapCtx.fillStyle = `hsla(${hue}, 100%, 50%, 0.6)`;
+                    heatmapCtx.fillRect(x, y, cw, ch);
+                    
+                    // Cool down effect
+                    heatmapData[i] = Math.max(0, heatmapData[i] - 0.5);
+                }
+            }
+        }
+
+        // Draw Bounding Boxes with Corner Bracket Style
+        function drawBracketBox(ctx, x, y, width, height, colorCodeStr) {
+            const length = 15;
+            ctx.strokeStyle = colorCodeStr;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            
+            // Top Left
+            ctx.moveTo(x, y + length);
+            ctx.lineTo(x, y);
+            ctx.lineTo(x + length, y);
+            
+            // Top Right
+            ctx.moveTo(x + width - length, y);
+            ctx.lineTo(x + width, y);
+            ctx.lineTo(x + width, y + length);
+            
+            // Bottom Right
+            ctx.moveTo(x + width, y + height - length);
+            ctx.lineTo(x + width, y + height);
+            ctx.lineTo(x + width - length, y + height);
+            
+            // Bottom Left
+            ctx.moveTo(x + length, y + height);
+            ctx.lineTo(x, y + height);
+            ctx.lineTo(x, y + height - length);
+            
+            ctx.stroke();
+
+            // Fill subtle background
+            ctx.fillStyle = colorCodeStr.replace('1)', '0.1)'); // Using simple string replace for alpha
+            ctx.fillRect(x, y, width, height);
+        }
+
+        // FPS tracking
+        let lastTimestamp = performance.now();
+        let frameCount = 0;
+
+        // Main Detection Loop
+        async function detectFrame() {
+            if (webcam.readyState < 2) {
+                requestAnimationFrame(detectFrame);
+                return;
+            }
+
+            stats.framesProcessed++;
+            statFrames.textContent = stats.framesProcessed;
+            
+            // FPS Calculate
+            const now = performance.now();
+            frameCount++;
+            if(now - lastTimestamp >= 1000) {
+                sysFps.textContent = Math.round((frameCount * 1000) / (now - lastTimestamp));
+                frameCount = 0;
+                lastTimestamp = now;
+            }
+
+            // Detect Multi Context
+            const predictions = await model.detect(webcam);
+            
+            // Filter persons > 45% conf
+            const people = predictions.filter(p => p.class === 'person' && p.score > 0.45);
+            
+            stats.currentCount = people.length;
+            hdrCurrent.textContent = stats.currentCount;
+            hugeCount.textContent = stats.currentCount;
+            
+            stats.totalCountSum += stats.currentCount;
+            if(stats.framesProcessed % 30 === 0) { // update avg every 30 frames
+                statAvg.textContent = (stats.totalCountSum / stats.framesProcessed).toFixed(1);
+            }
+
+            if(stats.currentCount > stats.peakCount) {
+                stats.peakCount = stats.currentCount;
+                hdrPeak.textContent = stats.peakCount;
+                statMax.textContent = stats.peakCount;
+            }
+
+            updateUIState(stats.currentCount);
+
+            // Determine primary color context
+            let uiColorCode = '#00ffaa'; // green
+            let uiColorStr = 'rgba(0, 255, 170, 1)';
+            if (currentState === 'WARNING') {
+                uiColorCode = '#ffc400';
+                uiColorStr = 'rgba(255, 196, 0, 1)';
+            } else if (currentState === 'DANGER') {
+                uiColorCode = '#ff2255';
+                uiColorStr = 'rgba(255, 34, 85, 1)';
+            }
+
+            // Resize overlay if needed
+            if(overlayCanvas.width !== webcam.videoWidth) {
+                overlayCanvas.width = webcam.videoWidth;
+                overlayCanvas.height = webcam.videoHeight;
+                sysRes.textContent = `${webcam.videoWidth} x ${webcam.videoHeight}`;
+                
+                // Set heatmap canvas size as well
+                heatmapCanvas.width = webcam.videoWidth / 4;
+                heatmapCanvas.height = webcam.videoHeight / 4;
+            }
+
+            // Draw Overlay
+            overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+            
+            people.forEach(person => {
+                let [x, y, w, h] = person.bbox;
+                
+                // Due to transform: scaleX(-1) on video, we mirror x coordinates for drawing
+                const mirroredX = overlayCanvas.width - x - w;
+
+                drawBracketBox(overlayCtx, mirroredX, y, w, h, uiColorStr);
+                
+                // Confidence label
+                overlayCtx.fillStyle = uiColorCode;
+                overlayCtx.font = "14px Orbitron";
+                overlayCtx.fillText(`${(person.score * 100).toFixed(0)}%`, mirroredX, y - 5);
+
+                // Update Heatmap Data
+                // mapped to grid
+                const gx = Math.floor((mirroredX + w/2) / overlayCanvas.width * gridCols);
+                const gy = Math.floor((y + h/2) / overlayCanvas.height * gridRows);
+                
+                const idx = Math.min(Math.max((gy * gridCols) + gx, 0), heatmapData.length - 1);
+                heatmapData[idx] += 3; // add heat
+            });
+
+            renderHeatmap();
+
+            requestAnimationFrame(detectFrame);
+        }
+
+        // Initialize App
+        async function init() {
+            try {
+                // Setup Webcam
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: {ideal: 1280}, height: {ideal: 720}, facingMode: 'environment' },
+                    audio: false
+                });
+                webcam.srcObject = stream;
+                
+                // Wait for video load
+                await new Promise((resolve) => {
+                    webcam.onloadedmetadata = () => resolve();
+                });
+
+                // Load AI Model
+                // tf.setBackend('webgl'); // webgl is default
+                model = await cocoSsd.load();
+                
+                // Hide splash
+                splashScreen.style.opacity = '0';
+                setTimeout(() => splashScreen.style.display = 'none', 500);
+                
+                isSetup = true;
+                addLog('Neural network loaded. Frame processing started.', 'info');
+                
+                // Set initial pure state UI
+                hugeCount.classList.add('theme-green');
+                crowdStatus.classList.add('theme-green');
+                statusPanel.classList.add('border-green');
+                videoWrapper.classList.add('border-green');
+                brackets.forEach(b => b.classList.add('bracket-green'));
+
+                detectFrame();
+
+            } catch (err) {
+                console.error(err);
+                document.querySelector('.loading-text').textContent = "ERROR: " + err.message;
+                document.querySelector('.loading-text').style.color = 'var(--red)';
+                document.querySelector('.eye-logo').style.borderColor = 'var(--red)';
+                document.querySelector('.eye-logo').style.animation = 'none';
+            }
+        }
+
+        // Start initialization
+        window.onload = init;
+
+    </script>
+</body>
+</html>
